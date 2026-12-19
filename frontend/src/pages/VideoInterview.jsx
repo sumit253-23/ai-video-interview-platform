@@ -41,7 +41,8 @@ function VideoInterview() {
     setLoadingQuestion(true);
 
     const token = localStorage.getItem("access_token");
-    const resumeId = localStorage.getItem("resume_id");
+    const [selectedResumeId] = selectedResume.split("|");
+    const resumeId = Number(selectedResumeId);
     const jobDescription =
       localStorage.getItem("job_description") || "";
 
@@ -50,8 +51,8 @@ function VideoInterview() {
       return;
     }
 
-    if (!resumeId) {
-      setError("Please upload and analyze your resume first.");
+    if (!selectedResume || !Number.isInteger(resumeId) || resumeId <= 0) {
+      setError("Please select a valid resume before starting the interview.");
       return;
     }
 
@@ -157,9 +158,12 @@ const enableCameraAndMicrophone = async () => {
   recordingChunksRef.current = [];
 
   const preferredMimeType = cameraEnabled ? "video/webm" : "audio/webm";
-  const mimeType = MediaRecorder.isTypeSupported(preferredMimeType) ? preferredMimeType : "webm";
+  const recorderOptions = MediaRecorder.isTypeSupported(preferredMimeType)
+    ? { mimeType: preferredMimeType }
+    : undefined;
 
-  const mediaRecorder = new MediaRecorder(streamRef.current, { mimeType });
+  // Let the browser choose a supported format when the preferred one is unavailable.
+  const mediaRecorder = new MediaRecorder(streamRef.current, recorderOptions);
 
   mediaRecorderRef.current = mediaRecorder;
 
@@ -185,7 +189,13 @@ const stopRecording = () => {
     if (!mediaRecorder) { resolve(null); return; }
 
     mediaRecorder.onstop = () => {
-      const recordingBlob = new Blob(recordingChunksRef.current, { type: "video/webm" });
+      const recordingMimeType =
+        mediaRecorder.mimeType ||
+        recordingChunksRef.current.find((chunk) => chunk.type)?.type ||
+        "";
+      const recordingBlob = new Blob(recordingChunksRef.current, {
+        type: recordingMimeType,
+      });
       const duration = recordingStartTimeRef.current
         ? (Date.now() - recordingStartTimeRef.current) / 1000
         : 0;
