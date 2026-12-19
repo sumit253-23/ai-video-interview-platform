@@ -17,6 +17,7 @@ function VideoInterview() {
   const speechDetectedRef = useRef(false);
 
   const [started, setStarted] = useState(false);
+  const [endingInterview, setEndingInterview] = useState(false);
   const [error, setError] = useState("");
 
   const [interviewId, setInterviewId] = useState(null);
@@ -422,10 +423,46 @@ const uploadAnswerRecording = async (blob, duration) => {
     checkAudio();
   };
 
-  const handleEndInterview = () => {
-    stopMedia();
-    setStarted(false);
-    navigate("/dashboard");
+  const handleEndInterview = async () => {
+    if (!interviewId || endingInterview) {
+      return;
+    }
+
+    const token = localStorage.getItem("access_token");
+
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    setEndingInterview(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/questions/end`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ interview_id: interviewId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to end interview.");
+      }
+
+      stopMedia();
+      setStarted(false);
+      navigate("/dashboard");
+    } catch (err) {
+      console.error("END INTERVIEW ERROR:", err);
+      setError(err.message || "Unable to end the interview. Please try again.");
+    } finally {
+      setEndingInterview(false);
+    }
   };
 
   
@@ -992,9 +1029,10 @@ useEffect(() => {
   <div className="mt-6 flex justify-center">
     <button
       onClick={handleEndInterview}
-      className="rounded-2xl border border-red-500/40 bg-red-500/10 px-8 py-4 text-sm font-bold text-red-300 transition hover:bg-red-500/20"
+      disabled={endingInterview}
+      className="rounded-2xl border border-red-500/40 bg-red-500/10 px-8 py-4 text-sm font-bold text-red-300 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
     >
-      End Interview
+      {endingInterview ? "Ending Interview..." : "End Interview"}
     </button>
   </div>
 </section>
